@@ -119,3 +119,7 @@ The freeze changes status and change-control state only; it does not modify the 
 ## SM-08 – Technical Architecture & Platform, 2026-12-04
 
 [SM-08 architecture decision](SM-08_Technical_Architecture_and_Platform.md) records SM-D08-001 as DECIDED. The first client uses native Swift/SwiftUI for iPhone and iPad from OS 18.0, AVFoundation capture and offline export, and a transactional SQLite project store. SM-09 receives the device-qualification questions and is the next documentation step. SM-AUD-05 retains its implementation-evidence gap.
+
+## SM-09 – Validation & Test Specification, 2026-12-04
+
+The [SM-09 test plan](SM-09_Validation_and_Test_Specification.md) maps the 106 functional requirements to planned cases and defines fixtures, expected outcomes, execution environments and evidence. SM-08 and SM-09 identify the reference tablet as the 12.9-inch iPad Pro (6th generation). OS/build will be recorded at execution. The next specification step is SM-CA-01. The test plan has no runtime or device results yet.

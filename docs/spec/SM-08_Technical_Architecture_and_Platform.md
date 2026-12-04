@@ -1,14 +1,14 @@
 # SM-08 – Technical Architecture & Platform
 
 **Decision record SM-D08-001 · DECIDED · 2026-12-04**  
-Build the first V1 client as one native Swift / SwiftUI application for iPhone and iPad. Use AVFoundation for capture and local video writing, and SQLite for project storage and recovery. The decision is based on the published APIs and the V1 contracts. Physical-device and build verification belong to [SM-09 in the roadmap](V1_IMPLEMENTATION_AND_TEST_ROADMAP.md).
+Build the first V1 client as one native Swift / SwiftUI application for iPhone and iPad. Use AVFoundation for capture and local video writing, and SQLite for project storage and recovery. The decision is based on the published APIs and the V1 contracts. Physical-device and build verification belong to [SM-09 test plan](SM-09_Validation_and_Test_Specification.md).
 
 ## Target devices
 
 | Target | Deployment floor | First evidence required |
 |---|---|---|
 | iPhone with a rear camera | iOS 18.0 | iPhone 16 Pro. Record installed OS/build, exposed rear devices, locks and the actual lens used. |
-| iPad with a rear camera | iPadOS 18.0 | Owner's iPad. Record model and installed OS/build when available, then run the same workflows. |
+| iPad with a rear camera | iPadOS 18.0 | iPad Pro 12.9-inch (6th generation, M2). Record installed iPadOS version/build at execution and run the same workflows on its available rear lenses. |
 | Lower-bound coverage | Each platform's 18.0 deployment target | Verify availability at build time and the oldest supported runtime on physical hardware. Record any untested combination explicitly. |
 
 18.0 is a project choice anchored to the iPhone 16 generation and including older compatible iPads. Exact camera capabilities vary by model and lens. A single-lens iPad gets the same capture, recovery and export semantics. Its selector offers only its available rear camera. The two form factors share the feature set and may use different layouts. The initial delivery targets Apple devices. Android remains a future platform decision. Build and sign with Xcode on a compatible Mac, recording the Xcode and SDK versions separately from the deployment floor. [Apple deployment targets](https://developer.apple.com/xcode/system-requirements/) · [Compatible iPads](https://support.apple.com/en-ie/104986)

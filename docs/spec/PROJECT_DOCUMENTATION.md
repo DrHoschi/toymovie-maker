@@ -43,6 +43,7 @@ The nine OPEN/NON-BLOCKING and three DEFERRED OD identities remain governed by `
 - SM-06: COMPLETE / FINAL-VERIFIED / FROZEN
 - SM-07: CORRECTED / FINAL-VERIFIED / RE-FROZEN
 - [SM-08 architecture decision](SM-08_Technical_Architecture_and_Platform.md): DECIDED. First delivery targets iPhone and iPad from OS 18.0.
+- [SM-09 test plan](SM-09_Validation_and_Test_Specification.md): plan recorded for all 106 functional requirements. Physical-device execution is pending.
 - SM-AUD-00…03: COMPLETE; see MASTER_INDEX.md for results
 - SM-AUD-04: COMPLETE / V1 Functional Completeness VERIFIED
 - SM-AUD-05: COMPLETE / BLOCKED – EXPECTED IMPLEMENTATION GAP
@@ -78,7 +79,7 @@ PRJ 9, CAP 20, ONS 5, AST 5, TML 6, PLY 10, EDT 14, RCV 14, IMG 2, EXP 5, ARC 10
 
 ## Path to implementation and testing
 
-SM-05L assembly, Final Verification and the separate Freeze Gate are complete. SM-08 records the platform choice and architecture. SM-09 is the next documentation step and defines validation and test evidence. SM-CA-01 then checks the complete specification baseline.
+SM-05L assembly, Final Verification and the separate Freeze Gate are complete. SM-08 records the platform choice and architecture. SM-09 records the validation strategy and required test evidence. The next documentation step is SM-CA-01, which checks the complete specification baseline.
 
 After those gates pass, implementation proceeds in dependency-ordered, requirement-traceable blocks. Each block gets scoped implementation and verification evidence. The complete 106-requirement baseline is then re-evaluated for implementation/verification completeness; device/build evidence is mapped to the target platform and concrete tested build. The detailed exit conditions and work order are in `V1_IMPLEMENTATION_AND_TEST_ROADMAP.md`.
 

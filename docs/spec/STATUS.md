@@ -13,6 +13,7 @@
 | SM-06 | Persistence, Autosave & Recovery | COMPLETE / FINAL-VERIFIED / FROZEN |
 | SM-07 | Import & Export | CORRECTED / FINAL-VERIFIED / RE-FROZEN |
 | SM-08 | [SM-08 architecture decision](SM-08_Technical_Architecture_and_Platform.md) | DECIDED / first native iPhone and iPad client / device evidence pending |
+| SM-09 | [SM-09 test plan](SM-09_Validation_and_Test_Specification.md) | PLAN RECORDED / 106 of 106 requirements mapped / execution NOT RUN |
 | SM-AUD-00 | V1 total-audit evidence inventory | COMPLETE / inventory only |
 | SM-AUD-01 | Requirement coverage | COMPLETE / PASS / 106 covered / 0 contradicted |
 | SM-AUD-01A | Authoritative baseline recovery | PASS |
@@ -55,6 +56,6 @@ No SM-AUD-05 PASS is implied. It can be revisited only after concrete implementa
 
 ## Next documentation step
 
-**SM-09 – Validation & Test Specification**.
+**SM-CA-01 – project-wide specification cross-audit**.
 
-Use the [SM-08 architecture decision](SM-08_Technical_Architecture_and_Platform.md) to specify camera, interrupted-save and offline-export tests on iPhone and iPad, alongside the full V1 requirement matrix. Both deployment targets start at 18.0. Device results and a V1 build are pending. SM-CA-01 follows SM-09.
+Review SM-00 through SM-09 together. The [SM-09 test plan](SM-09_Validation_and_Test_Specification.md) names iPhone 16 Pro and 12.9-inch iPad Pro (6th generation) as the first physical targets. A testable V1 build and actual device results are pending.
