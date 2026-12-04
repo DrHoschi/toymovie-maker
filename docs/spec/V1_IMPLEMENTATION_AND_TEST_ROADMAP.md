@@ -9,6 +9,7 @@ This roadmap connects the verified functional baseline to a testable V1 product.
 - SM-AUD-04: V1 Functional Completeness VERIFIED.
 - SM-AUD-05: BLOCKED because implementation and implementation-verification evidence are not established.
 - SM-05: FROZEN / FINAL-VERIFIED / 30/30 / 0 blocker.
+- [SM-08 architecture decision](SM-08_Technical_Architecture_and_Platform.md): DECIDED for native iPhone and iPad, deployable from OS 18.0. Required device evidence passes to SM-09.
 - No V1 implementation baseline or V1-mapped test suite is evidenced at audited head `821c39592bdf5ebdd99cb5475720024988907740`.
 
 The 9 OPEN/NON-BLOCKING and 3 DEFERRED OD identities remain as recorded in `OPEN_DETAILS_AND_HANDOFFS.md`. Their classifications are not a reason to invent behavior.
@@ -20,7 +21,7 @@ The 9 OPEN/NON-BLOCKING and 3 DEFERRED OD identities remain as recorded in `OPEN
 | 1 | SM-05L – Specification Assembly V0.1 | **COMPLETE** – assembled contract with traceability preserved |
 | 2 | SM-05 Final Verification | **COMPLETE / PASS** – assembled SM-05 verified at `ce454acd1ee91859e54123a5cf963b8cadfd9381` |
 | 3 | SM-05 Freeze Gate | **COMPLETE** – SM-05 FROZEN / FINAL-VERIFIED / 30/30 / 0 blocker |
-| 4 | SM-08 – Technical Architecture & Platform | Approved architecture/platform decisions mapped to existing requirements and contracts |
+| 4 | SM-08 – Technical Architecture & Platform | **DECIDED** — see the [SM-08 architecture decision](SM-08_Technical_Architecture_and_Platform.md) for the rationale, component ownership and pending device evidence |
 | 5 | SM-09 – Validation & Test Specification | Requirements-based test strategy, test environments, device matrix, evidence format and exit criteria |
 | 6 | SM-CA-01 – project-wide cross-audit | SM-00…SM-09 consistent, required contracts and handoffs accounted |
 | 7 | V1 specification snapshot | Consider `STOPMOTION_V1_SPEC_SNAPSHOT_001` only after the authorized gates pass |
@@ -53,7 +54,7 @@ SM-09 should define the exact test plan. At minimum, the eventual evidence must 
 - **Regression evidence:** rerun affected suites for each implementation block and retain results tied to its commit/head.
 - **Test data and evidence:** deterministic fixtures, expected results, logs/screenshots or recordings where useful, and explicit PASS/FAIL/BLOCKED criteria.
 
-This roadmap does not decide target platforms, frameworks, camera APIs, storage technology, test libraries or release requirements. SM-08 and SM-09 own those decisions.
+SM-08 owns the selected platform and technical architecture. SM-09 specifies the validation environments, test methods and evidence criteria. Hardware results must be tied to the concrete build and OS.
 
 ## Definition of “ready for V1 testing”
 

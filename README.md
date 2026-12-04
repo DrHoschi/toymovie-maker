@@ -7,6 +7,7 @@ This development branch contains the newly structured StopMotion V1 product spec
 - [Project overview](docs/spec/PROJECT_DOCUMENTATION.md)
 - [Master index and authority order](docs/spec/MASTER_INDEX.md)
 - [Current status and next documentation step](docs/spec/STATUS.md)
+- [SM-08 architecture and platform decision](docs/spec/SM-08_Technical_Architecture_and_Platform.md)
 - [Implementation and test readiness roadmap](docs/spec/V1_IMPLEMENTATION_AND_TEST_ROADMAP.md)
 - [Migration assessment](docs/spec/SM-MIG-01_V1_Implementation_Baseline_and_Migration_Scope.md)
 - [Open details and handoffs](docs/spec/OPEN_DETAILS_AND_HANDOFFS.md)
@@ -46,10 +47,11 @@ SM-AUD-04 verifies the defined functional baseline. It does not establish implem
 
 ## Remaining specification sequence
 
-1. Define SM-08 – Technical Architecture & Platform.
-2. Define SM-09 – Validation & Test Specification.
-3. Run SM-CA-01 – project-wide specification cross-audit.
-4. Consider `STOPMOTION_V1_SPEC_SNAPSHOT_001` only after the authorized final gates pass.
+SM-08 selects native Swift/SwiftUI for iPhone and iPad from OS 18.0. Hardware qualification is pending.
+
+1. Define SM-09 – Validation & Test Specification.
+2. Run SM-CA-01 – project-wide specification cross-audit.
+3. Consider `STOPMOTION_V1_SPEC_SNAPSHOT_001` only after the authorized final gates pass.
 
 After the specification baseline is ready, V1 implementation proceeds in scoped blocks and each block receives its own verification evidence. The full V1 baseline must then be mapped to implementation and tests; this is the condition for clearing SM-AUD-05. See the roadmap for dependencies and completion evidence.
 

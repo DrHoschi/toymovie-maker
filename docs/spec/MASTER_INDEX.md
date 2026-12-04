@@ -18,6 +18,7 @@ SM-05 V0.1 passed Final Verification and the separate Freeze Gate and is frozen.
 ## Current document map
 
 - SM-00 through SM-07: product scope and functional contracts
+- [SM-08 architecture decision](SM-08_Technical_Architecture_and_Platform.md): native iPhone/iPad platform, architecture ownership and device-test handoff
 - SM-AUD-00 through SM-AUD-05: V1 scope, specification and implementation-evidence audits
 - SM-MIG-01: read-only legacy migration assessment
 - V1_IMPLEMENTATION_AND_TEST_ROADMAP.md: remaining gates and path to product testing
@@ -55,10 +56,9 @@ The migration recommendation and dependency-ordered implementation blocks are re
 
 ## Remaining specification gates
 
-1. SM-08 Technical Architecture & Platform.
-2. SM-09 Validation & Test Specification.
-3. SM-CA-01 project-wide cross-audit.
-4. Final V1 specification snapshot, only after required gates pass.
+1. SM-09 Validation & Test Specification.
+2. SM-CA-01 project-wide cross-audit.
+3. Final V1 specification snapshot, only after required gates pass.
 
 These are distinct work steps. This status/index update does not execute them or change product requirements.
 
@@ -66,6 +66,7 @@ These are distinct work steps. This status/index update does not execute them or
 
 - Functional baseline: SM-AUD-04 COMPLETE / V1 FUNCTIONAL COMPLETENESS VERIFIED.
 - Product implementation baseline: SM-AUD-05 BLOCKED / implementation and verification not established.
-- Specification readiness: not final; SM-08, SM-09, SM-CA-01 and the final snapshot gate remain open.
+- SM-08 platform and architecture decision: native Swift/SwiftUI, iOS and iPadOS 18.0 minimum. Device qualification is pending.
+- SM-09, SM-CA-01 and the final snapshot gate remain open.
 
-Next separate documentation step: SM-08 – Technical Architecture & Platform.
+Next separate documentation step: SM-09 – Validation & Test Specification.

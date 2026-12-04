@@ -12,6 +12,7 @@
 | SM-05 | Timeline, Playback & Frame Editing | **FROZEN / FINAL-VERIFIED / 30/30 / 0 blocker** |
 | SM-06 | Persistence, Autosave & Recovery | COMPLETE / FINAL-VERIFIED / FROZEN |
 | SM-07 | Import & Export | CORRECTED / FINAL-VERIFIED / RE-FROZEN |
+| SM-08 | [SM-08 architecture decision](SM-08_Technical_Architecture_and_Platform.md) | DECIDED / first native iPhone and iPad client / device evidence pending |
 | SM-AUD-00 | V1 total-audit evidence inventory | COMPLETE / inventory only |
 | SM-AUD-01 | Requirement coverage | COMPLETE / PASS / 106 covered / 0 contradicted |
 | SM-AUD-01A | Authoritative baseline recovery | PASS |
@@ -54,6 +55,6 @@ No SM-AUD-05 PASS is implied. It can be revisited only after concrete implementa
 
 ## Next documentation step
 
-**SM-08 – Technical Architecture & Platform**.
+**SM-09 – Validation & Test Specification**.
 
-SM-05 assembly, Final Verification and the separate Freeze Gate are complete. Continue with SM-08, SM-09 and SM-CA-01 in the order defined by the roadmap. No test build or runtime implementation is authorized by this status update.
+Use the [SM-08 architecture decision](SM-08_Technical_Architecture_and_Platform.md) to specify camera, interrupted-save and offline-export tests on iPhone and iPad, alongside the full V1 requirement matrix. Both deployment targets start at 18.0. Device results and a V1 build are pending. SM-CA-01 follows SM-09.
