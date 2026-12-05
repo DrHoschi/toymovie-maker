@@ -57,8 +57,7 @@ The migration recommendation and dependency-ordered implementation blocks are re
 
 ## Remaining specification gates
 
-1. SM-CA-01 project-wide cross-audit.
-2. Final V1 specification snapshot, only after required gates pass.
+1. Final V1 specification snapshot, only after required gates pass.
 
 These are distinct work steps. This status/index update does not execute them or change product requirements.
 
@@ -67,6 +66,6 @@ These are distinct work steps. This status/index update does not execute them or
 - Functional baseline: SM-AUD-04 COMPLETE / V1 FUNCTIONAL COMPLETENESS VERIFIED.
 - Product implementation baseline: SM-AUD-05 BLOCKED / implementation and verification not established.
 - SM-08 platform and architecture decision: native Swift/SwiftUI, iOS and iPadOS 18.0 minimum. Device qualification is pending.
-- SM-09 test design is recorded for all 106 requirements. Execution is pending. SM-CA-01 and the final snapshot gate remain open.
+- SM-09 test design is recorded for all 106 requirements. Execution is pending. [SM-CA-01](SM-CA-01_Project_Wide_Specification_Cross_Audit.md) passed. The snapshot gate remains open.
 
-Next separate documentation step: SM-CA-01 – project-wide specification cross-audit.
+Next gate: V1 specification snapshot decision.

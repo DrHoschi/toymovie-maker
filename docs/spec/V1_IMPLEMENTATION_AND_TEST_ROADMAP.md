@@ -10,7 +10,7 @@ This roadmap connects the verified functional baseline to a testable V1 product.
 - SM-AUD-05: BLOCKED because implementation and implementation-verification evidence are not established.
 - SM-05: FROZEN / FINAL-VERIFIED / 30/30 / 0 blocker.
 - [SM-08 architecture decision](SM-08_Technical_Architecture_and_Platform.md): DECIDED for native iPhone and iPad, deployable from OS 18.0. Required device evidence passes to SM-09.
-- [SM-09 test plan](SM-09_Validation_and_Test_Specification.md): 106 requirements assigned to planned cases. The next specification step is SM-CA-01.
+- [SM-09 test plan](SM-09_Validation_and_Test_Specification.md): 106 requirements assigned to planned cases. [SM-CA-01](SM-CA-01_Project_Wide_Specification_Cross_Audit.md) passed. The snapshot decision follows.
 - No V1 implementation baseline or V1-mapped test suite is evidenced at audited head `821c39592bdf5ebdd99cb5475720024988907740`.
 
 The 9 OPEN/NON-BLOCKING and 3 DEFERRED OD identities remain as recorded in `OPEN_DETAILS_AND_HANDOFFS.md`. Their classifications are not a reason to invent behavior.
@@ -24,7 +24,7 @@ The 9 OPEN/NON-BLOCKING and 3 DEFERRED OD identities remain as recorded in `OPEN
 | 3 | SM-05 Freeze Gate | **COMPLETE** – SM-05 FROZEN / FINAL-VERIFIED / 30/30 / 0 blocker |
 | 4 | SM-08 – Technical Architecture & Platform | **DECIDED** — see the [SM-08 architecture decision](SM-08_Technical_Architecture_and_Platform.md) for the rationale, component ownership and pending device evidence |
 | 5 | SM-09 – Validation & Test Specification | **PLAN RECORDED** — [SM-09 test plan](SM-09_Validation_and_Test_Specification.md), including device matrix, fixtures, evidence and exit criteria. Execution NOT RUN. |
-| 6 | SM-CA-01 – project-wide cross-audit | SM-00…SM-09 consistent, required contracts and handoffs accounted |
+| 6 | SM-CA-01 – project-wide cross-audit | **PASS** — [SM-CA-01](SM-CA-01_Project_Wide_Specification_Cross_Audit.md), including test-plan corrections and review evidence |
 | 7 | V1 specification snapshot | Consider `STOPMOTION_V1_SPEC_SNAPSHOT_001` only after the authorized gates pass |
 
 The old `STATUS.md` label that SM-05 was frozen conflicted with its documented assembly state. SM-05L assembled V0.1; Final Verification passed and the separately authorized Freeze Gate is complete. These status transitions change no product contract.

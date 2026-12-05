@@ -79,7 +79,7 @@ PRJ 9, CAP 20, ONS 5, AST 5, TML 6, PLY 10, EDT 14, RCV 14, IMG 2, EXP 5, ARC 10
 
 ## Path to implementation and testing
 
-SM-05L assembly, Final Verification and the separate Freeze Gate are complete. SM-08 records the platform choice and architecture. SM-09 records the validation strategy and required test evidence. The next documentation step is SM-CA-01, which checks the complete specification baseline.
+SM-05L assembly, Final Verification and the separate Freeze Gate are complete. SM-08 records the platform choice and architecture. SM-09 records the validation strategy and required test evidence. [SM-CA-01](SM-CA-01_Project_Wide_Specification_Cross_Audit.md) passed after test-plan corrections. The next gate is the V1 specification snapshot decision.
 
 After those gates pass, implementation proceeds in dependency-ordered, requirement-traceable blocks. Each block gets scoped implementation and verification evidence. The complete 106-requirement baseline is then re-evaluated for implementation/verification completeness; device/build evidence is mapped to the target platform and concrete tested build. The detailed exit conditions and work order are in `V1_IMPLEMENTATION_AND_TEST_ROADMAP.md`.
 
