@@ -55,6 +55,8 @@ The V1 implementation baseline and migration findings are in `SM-MIG-01_V1_Imple
 
 No SM-AUD-05 PASS is implied. It can be revisited only after concrete implementation and verification evidence is produced and mapped to the V1 requirements.
 
-## Next gate
+## Approved specification snapshot
 
-Consider `STOPMOTION_V1_SPEC_SNAPSHOT_001` on the reviewed specification. [SM-CA-01](SM-CA-01_Project_Wide_Specification_Cross_Audit.md) records the findings and corrections. A V1 build and physical-device results are pending.
+Approved 2026-12-08: [STOPMOTION_V1_SPEC_SNAPSHOT_001](STOPMOTION_V1_SPEC_SNAPSHOT_001.md) fixes the reviewed specification at `786013f91a04494ac8962ead642d1b926a7f63c4`.
+
+The first planned implementation block covers projects, settings, persistence and recovery. Device execution remains pending.

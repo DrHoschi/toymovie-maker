@@ -55,9 +55,9 @@ The migration assessment found that the 40 commits from `main` to the audited br
 
 The migration recommendation and dependency-ordered implementation blocks are recorded in `SM-MIG-01_V1_Implementation_Baseline_and_Migration_Scope.md`. The complete remaining documentation, implementation and test sequence is in `V1_IMPLEMENTATION_AND_TEST_ROADMAP.md`.
 
-## Remaining specification gates
+## Specification snapshot
 
-1. Final V1 specification snapshot, only after required gates pass.
+Approved 2026-12-08: [STOPMOTION_V1_SPEC_SNAPSHOT_001](STOPMOTION_V1_SPEC_SNAPSHOT_001.md) fixes the reviewed specification at `786013f91a04494ac8962ead642d1b926a7f63c4`.
 
 These are distinct work steps. This status/index update does not execute them or change product requirements.
 
@@ -66,6 +66,6 @@ These are distinct work steps. This status/index update does not execute them or
 - Functional baseline: SM-AUD-04 COMPLETE / V1 FUNCTIONAL COMPLETENESS VERIFIED.
 - Product implementation baseline: SM-AUD-05 BLOCKED / implementation and verification not established.
 - SM-08 platform and architecture decision: native Swift/SwiftUI, iOS and iPadOS 18.0 minimum. Device qualification is pending.
-- SM-09 test design is recorded for all 106 requirements. Execution is pending. [SM-CA-01](SM-CA-01_Project_Wide_Specification_Cross_Audit.md) passed. The snapshot gate remains open.
+- SM-09 test design is recorded for all 106 requirements. Execution is pending. [SM-CA-01](SM-CA-01_Project_Wide_Specification_Cross_Audit.md) passed. The project owner approved the specification snapshot.
 
-Next gate: V1 specification snapshot decision.
+Next planned block: projects, settings, persistence and recovery.

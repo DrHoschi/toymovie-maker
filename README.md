@@ -52,7 +52,7 @@ SM-08 selects native Swift/SwiftUI for iPhone and iPad from OS 18.0. Hardware qu
 
 SM-09 maps all 106 requirements to planned test cases. Device execution is pending.
 
-[SM-CA-01](docs/spec/SM-CA-01_Project_Wide_Specification_Cross_Audit.md) passed after clarifying the test plan. Next, consider `STOPMOTION_V1_SPEC_SNAPSHOT_001` only after the authorized final gates pass.
+[SM-CA-01](docs/spec/SM-CA-01_Project_Wide_Specification_Cross_Audit.md) passed after clarifying the test plan. The project owner approved [STOPMOTION_V1_SPEC_SNAPSHOT_001](docs/spec/STOPMOTION_V1_SPEC_SNAPSHOT_001.md) on 2026-12-08.
 
 After the specification baseline is ready, V1 implementation proceeds in scoped blocks and each block receives its own verification evidence. The full V1 baseline must then be mapped to implementation and tests; this is the condition for clearing SM-AUD-05. See the roadmap for dependencies and completion evidence.
 
