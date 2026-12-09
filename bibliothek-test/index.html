@@ -2,7 +2,8 @@
 <html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>StopMotion · Meine Filme</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#15262a;font:17px/1.5 system-ui}main{max-width:42rem;margin:auto;padding:2rem 1rem}h1{margin:.25rem 0}p{margin:.5rem 0 1rem}form,article{background:white;border-radius:14px;padding:1rem;margin:1rem 0}label{display:block;margin:.5rem 0}input,select,button{font:inherit;border:1px solid #819599;border-radius:8px;padding:.65rem;width:100%}button{margin-top:1rem;background:#006878;color:white;border:0;font-weight:650}summary{cursor:pointer;padding:.5rem}small{color:#40575e}
-</style><main><small>StopMotion · Safari-Test</small><h1>Meine Filme</h1><p>Lege einen Film an. Schließe diesen Tab und öffne denselben Link erneut. Deine Projekte liegen lokal auf diesem Gerät.</p>
+button:disabled{opacity:.55}.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));gap:.5rem}.frames figure{margin:.5rem 0}.frames img{width:100%;height:8rem;object-fit:contain;background:#eef2f3;border-radius:8px}.frames figcaption{font-size:.875rem}
+</style><main><small>StopMotion · Safari-Test</small><h1>Meine Filme</h1><p>Öffne deinen Film in der Projektbibliothek, um Fotos aufzunehmen. Filme und Fotos werden auf diesem Gerät gespeichert.</p>
 <form id="create"><label for="title">Projektname</label><input id="title" required maxlength="160" placeholder="Mein LEGO-Film"><label for="format">Bildformat</label><select id="format"><option>Querformat</option><option>Hochformat</option><option>Quadrat</option></select><button disabled id="save">Film anlegen</button></form>
 <p id="status" role="status">Bibliothek wird geöffnet …</p><article><h2>Projektbibliothek</h2><div id="list"></div></article></main>
 <script>
@@ -12,17 +13,100 @@ function showLibrary(){
   const req=db.transaction('projects').objectStore('projects').getAll();
   req.onerror=()=>el('status').textContent='Lesen fehlgeschlagen.';
   req.onsuccess=()=>{
+    for(const row of el('list').querySelectorAll('details')) row.dispatchEvent(new Event('dispose'));
     el('list').replaceChildren();
     if(!req.result.length) el('list').textContent='Noch keine Filme.';
     for(const film of req.result.reverse()){
       const row=document.createElement('details'), title=document.createElement('summary'), format=document.createElement('p');
       title.textContent=film.name;format.textContent='Bildformat: '+film.format;
-      row.append(title,format);el('list').append(row);
+      row.append(title,format);
+      attachPhotos(row,film.id);
+      el('list').append(row);
     }
   };
 }
-const open=indexedDB.open('stopmotion-library-preview',1);
-open.onupgradeneeded=()=>open.result.createObjectStore('projects',{keyPath:'id',autoIncrement:true});
+function attachPhotos(row, projectId){
+  const button=document.createElement('button');
+  const input=document.createElement('input');
+  const message=document.createElement('p');
+  const gallery=document.createElement('div');
+  gallery.className='frames';
+  message.setAttribute('role','status');
+  button.type='button';
+  button.textContent='Foto aufnehmen';
+  input.type='file';
+  input.accept='image/*';
+  input.setAttribute('capture','environment');
+  input.hidden=true;
+  row.append(button,input,message,gallery);
+  let generation=0;
+  let urls=[];
+  function clear(){
+    generation++;
+    gallery.replaceChildren();
+    for(const url of urls) URL.revokeObjectURL(url);
+    urls=[];
+  }
+  function display(){
+    clear();
+    if(!row.open || !row.isConnected) return;
+    const version=generation;
+    const request=db.transaction('photos').objectStore('photos').index('project').openCursor(projectId);
+    let count=0;
+    request.onsuccess=()=>{
+      if(version!==generation || !row.isConnected) return;
+      const cursor=request.result;
+      if(!cursor) return;
+      const url=URL.createObjectURL(cursor.value.image);
+      urls.push(url);
+      const img=document.createElement('img'), fig=document.createElement('figure'), caption=document.createElement('figcaption');
+      caption.textContent='Bild '+(++count);
+      img.alt=caption.textContent;
+      img.loading='lazy';
+      img.src=url;
+      fig.append(img,caption);
+      gallery.append(fig);
+      cursor.continue();
+    };
+    request.onerror=()=>{message.textContent='Fotos konnten nicht geladen werden.'};
+  }
+  row.addEventListener('toggle',display);
+  row.addEventListener('dispose',clear);
+  button.onclick=()=>input.click();
+  input.onchange=async()=>{
+    const photo=input.files[0];
+    if(!photo) return;
+    button.disabled=true;
+    message.textContent='Foto wird gespeichert …';
+    const preview=URL.createObjectURL(photo);
+    try {
+      const probe=new Image();
+      probe.src=preview;
+      await probe.decode();
+      await new Promise((resolve,reject)=>{
+        const tx=db.transaction('photos','readwrite');
+        tx.oncomplete=resolve;
+        tx.onabort=()=>reject(tx.error);
+        tx.objectStore('photos').add({projectId,image:photo.slice(0,photo.size,photo.type)});
+      });
+      message.textContent='Foto gespeichert.';
+      display();
+    } catch {
+      message.textContent='Foto konnte nicht gespeichert werden. Prüfe den freien Speicher und versuche es erneut.';
+    } finally {
+      URL.revokeObjectURL(preview);
+      button.disabled=false;
+      input.value='';
+    }
+  };
+}
+const open=indexedDB.open('stopmotion-library-preview',2);
+open.onupgradeneeded=event=>{
+  const database=open.result;
+  if(event.oldVersion<1) database.createObjectStore('projects',{keyPath:'id',autoIncrement:true});
+  if(event.oldVersion<2) database.createObjectStore('photos',{keyPath:'id',autoIncrement:true}).createIndex('project','projectId');
+};
+open.onblocked=()=>el('status').textContent='Bitte schließe andere offene StopMotion-Tabs, damit die Fotofunktion starten kann.';
 open.onerror=()=>el('status').textContent='Der lokale Speicher ist nicht verfügbar.';
 open.onsuccess=()=>{db=open.result;el('save').disabled=false;el('status').textContent='';showLibrary()};
 el('create').onsubmit=event=>{
