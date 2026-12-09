@@ -1,0 +1,40 @@
+name: StopMotion
+options:
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  StopMotion:
+    platform: iOS
+    type: application
+    sources:
+      - path: StopMotion.swiftpm/Sources
+        excludes: [schema.sql]
+      - path: StopMotion.swiftpm/Sources/schema.sql
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.drhoschi.stopmotion
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+  RestartTests:
+    platform: iOS
+    type: bundle.ui-testing
+    sources: [RestartTests]
+    dependencies:
+      - target: StopMotion
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.drhoschi.stopmotion.restarttests
+        TEST_TARGET_NAME: StopMotion
+schemes:
+  StopMotion:
+    build:
+      targets:
+        StopMotion: all
+    test:
+      targets: [RestartTests]

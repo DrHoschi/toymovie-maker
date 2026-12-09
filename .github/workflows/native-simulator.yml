@@ -1,0 +1,44 @@
+name: Native simulator restart
+on:
+  push:
+    branches: [feature/stopmotion-native-library]
+    paths: ['native/**', '.github/workflows/native-simulator.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  restart:
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - working-directory: native
+        env:
+          FAMILY: ${{ matrix.family }}
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodegen generate
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, os, sys
+          devices = json.load(sys.stdin)["devices"]
+          choices = [(tuple(map(int, key.split("iOS-")[1].split("-"))), d)
+                     for key, group in devices.items() if "iOS-" in key
+                     for d in group if d["name"].startswith(os.environ["FAMILY"])]
+          candidates = [(v, d) for v, d in choices if v[0] >= 18]
+          version, device = max(candidates, key=lambda x: x[0])
+          print(device["name"], version, file=sys.stderr)
+          print(device["udid"])')
+          xcodebuild test -project StopMotion.xcodeproj -scheme StopMotion \
+            -destination "platform=iOS Simulator,id=$device" \
+            -parallel-testing-enabled NO -resultBundlePath Restart.xcresult
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restart-${{ matrix.family }}
+          path: native/Restart.xcresult

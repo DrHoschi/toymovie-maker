@@ -43,7 +43,12 @@ final class Library {
               try scalar("PRAGMA synchronous") == "2" else {
             throw LibraryError(message: "Sicheres Speichern konnte nicht aktiviert werden.")
         }
-        guard let schema = Bundle.module.url(forResource: "schema", withExtension: "sql") else {
+        #if SWIFT_PACKAGE
+        let resources = Bundle.module
+        #else
+        let resources = Bundle.main
+        #endif
+        guard let schema = resources.url(forResource: "schema", withExtension: "sql") else {
             throw LibraryError(message: "Datenbankschema fehlt.")
         }
         try execute(String(contentsOf: schema, encoding: .utf8))
