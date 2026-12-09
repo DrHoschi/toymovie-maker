@@ -23,7 +23,9 @@ final class LibraryRestartTests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: title).count, 1)
         film.tap()
         XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Querformat"].exists)
+        let format = app.descendants(matching: .any)["project.format"]
+        XCTAssertTrue(format.waitForExistence(timeout: 10))
+        XCTAssertEqual(format.value as? String, "Querformat")
         let evidence = XCTAttachment(screenshot: app.screenshot())
         evidence.name = "Reopened film"
         evidence.lifetime = .keepAlways

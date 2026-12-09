@@ -22,6 +22,10 @@ struct ProjectLibrary: View {
                     Form {
                         LabeledContent("Projekt", value: film.name)
                         LabeledContent("Bildformat", value: film.format.title)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Bildformat")
+                            .accessibilityValue(Text(film.format.title))
+                            .accessibilityIdentifier("project.format")
                     }
                     .navigationTitle(film.name)
                 } label: {
