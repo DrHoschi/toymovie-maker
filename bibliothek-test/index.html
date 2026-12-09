@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>StopMotion · Meine Filme</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#15262a;font:17px/1.5 system-ui}main{max-width:42rem;margin:auto;padding:2rem 1rem}h1{margin:.25rem 0}p{margin:.5rem 0 1rem}form,article{background:white;border-radius:14px;padding:1rem;margin:1rem 0}label{display:block;margin:.5rem 0}input,select,button{font:inherit;border:1px solid #819599;border-radius:8px;padding:.65rem;width:100%}button{margin-top:1rem;background:#006878;color:white;border:0;font-weight:650}summary{cursor:pointer;padding:.5rem}small{color:#40575e}
+</style><main><small>StopMotion · Safari-Test</small><h1>Meine Filme</h1><p>Lege einen Film an. Schließe diesen Tab und öffne denselben Link erneut. Deine Projekte liegen lokal auf diesem Gerät.</p>
+<form id="create"><label for="title">Projektname</label><input id="title" required maxlength="160" placeholder="Mein LEGO-Film"><label for="format">Bildformat</label><select id="format"><option>Querformat</option><option>Hochformat</option><option>Quadrat</option></select><button disabled id="save">Film anlegen</button></form>
+<p id="status" role="status">Bibliothek wird geöffnet …</p><article><h2>Projektbibliothek</h2><div id="list"></div></article></main>
+<script>
+const el = id => document.getElementById(id);
+let db;
+function showLibrary(){
+  const req=db.transaction('projects').objectStore('projects').getAll();
+  req.onerror=()=>el('status').textContent='Lesen fehlgeschlagen.';
+  req.onsuccess=()=>{
+    el('list').replaceChildren();
+    if(!req.result.length) el('list').textContent='Noch keine Filme.';
+    for(const film of req.result.reverse()){
+      const row=document.createElement('details'), title=document.createElement('summary'), format=document.createElement('p');
+      title.textContent=film.name;format.textContent='Bildformat: '+film.format;
+      row.append(title,format);el('list').append(row);
+    }
+  };
+}
+const open=indexedDB.open('stopmotion-library-preview',1);
+open.onupgradeneeded=()=>open.result.createObjectStore('projects',{keyPath:'id',autoIncrement:true});
+open.onerror=()=>el('status').textContent='Der lokale Speicher ist nicht verfügbar.';
+open.onsuccess=()=>{db=open.result;el('save').disabled=false;el('status').textContent='';showLibrary()};
+el('create').onsubmit=event=>{
+  event.preventDefault();
+  const name=el('title').value.trim();
+  if(!name){el('title').focus();return}
+  el('save').disabled=true;
+  const tx=db.transaction('projects','readwrite');
+  tx.objectStore('projects').add({name,format:el('format').value});
+  tx.oncomplete=()=>{el('status').textContent='Gespeichert: '+name;el('title').value='';el('save').disabled=false;showLibrary()};
+  tx.onabort=()=>{el('status').textContent='Speichern fehlgeschlagen.';el('save').disabled=false};
+};
+window.addEventListener('pageshow',()=>{if(db)showLibrary()});
+</script></html>
