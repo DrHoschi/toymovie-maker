@@ -3,6 +3,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#15262a;font:17px/1.5 system-ui}main{max-width:42rem;margin:auto;padding:2rem 1rem}h1{margin:.25rem 0}p{margin:.5rem 0 1rem}form,article{background:white;border-radius:14px;padding:1rem;margin:1rem 0}label{display:block;margin:.5rem 0}input,select,button{font:inherit;border:1px solid #819599;border-radius:8px;padding:.65rem;width:100%}button{margin-top:1rem;background:#006878;color:white;border:0;font-weight:650}summary{cursor:pointer;padding:.5rem}small{color:#40575e}
 button:disabled{opacity:.55}.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));gap:.5rem}.frames figure{margin:.5rem 0}.frames img{width:100%;height:8rem;object-fit:contain;background:#eef2f3;border-radius:8px}.frames figcaption{font-size:.875rem}
+.player img{display:block;width:100%;height:min(45vh,22rem);object-fit:contain;background:#142326;border-radius:8px}.player img[hidden]{display:none}.player label{display:flex;align-items:center;gap:.5rem}.player input{width:auto}
 </style><main><small>StopMotion · Safari-Test</small><h1>Meine Filme</h1><p>Öffne deinen Film in der Projektbibliothek, um Fotos aufzunehmen. Filme und Fotos werden auf diesem Gerät gespeichert.</p>
 <form id="create"><label for="title">Projektname</label><input id="title" required maxlength="160" placeholder="Mein LEGO-Film"><label for="format">Bildformat</label><select id="format"><option>Querformat</option><option>Hochformat</option><option>Quadrat</option></select><button disabled id="save">Film anlegen</button></form>
 <p id="status" role="status">Bibliothek wird geöffnet …</p><article><h2>Projektbibliothek</h2><div id="list"></div></article></main>
@@ -20,12 +21,12 @@ function showLibrary(){
       const row=document.createElement('details'), title=document.createElement('summary'), format=document.createElement('p');
       title.textContent=film.name;format.textContent='Bildformat: '+film.format;
       row.append(title,format);
-      attachPhotos(row,film.id);
+      attachPhotos(row,film.id,film.projectFPS);
       el('list').append(row);
     }
   };
 }
-function attachPhotos(row, projectId){
+function attachPhotos(row, projectId, fps=6){
   const button=document.createElement('button');
   const input=document.createElement('input');
   const message=document.createElement('p');
@@ -38,10 +39,69 @@ function attachPhotos(row, projectId){
   input.accept='image/*';
   input.setAttribute('capture','environment');
   input.hidden=true;
-  row.append(button,input,message,gallery);
+  const player=document.createElement('section');
+  player.className='player';
+  player.innerHTML='<button type="button" disabled>▶ Abspielen</button><div hidden><img alt="Film-Vorschau"><small></small><label><input type="checkbox" checked> Wiederholen</label></div>';
+  const play=player.querySelector('button');
+  const screen=player.querySelector('div');
+  const frame=player.querySelector('img');
+  const counter=player.querySelector('small');
+  const loop=player.querySelector('input');
+  row.append(button,input,message,player,gallery);
   let generation=0;
   let urls=[];
+  let timer, run=0, position=0, playing=false, ended=true;
+  function pause(){
+    playing=false;
+    run++;
+    clearTimeout(timer);
+    play.textContent=ended?'▶ Abspielen':'▶ Fortsetzen';
+  }
+  async function render(token){
+    const next=new Image();
+    next.src=urls[position];
+    try {
+      await next.decode();
+    } catch {
+      if(token===run){
+        pause();
+        frame.hidden=true;
+        counter.textContent='Bild '+(position+1)+' konnte nicht geladen werden.';
+      }
+      return;
+    }
+    if(token!==run) return;
+    frame.src=next.src;
+    frame.hidden=false;
+    counter.textContent='Bild '+(position+1)+' von '+urls.length;
+    timer=setTimeout(()=>{
+      if(position+1<urls.length) position++;
+      else if(loop.checked && urls.length>1) position=0;
+      else {
+        ended=true;
+        pause();
+        return;
+      }
+      render(token);
+    },1000/fps);
+  }
+  play.onclick=()=>{
+    if(playing){pause();return}
+    if(ended) position=0;
+    ended=false;
+    playing=true;
+    screen.hidden=false;
+    play.textContent='Ⅱ Pause';
+    render(++run);
+  };
   function clear(){
+    ended=true;
+    pause();
+    screen.hidden=true;
+    frame.hidden=true;
+    frame.removeAttribute('src');
+    counter.textContent='';
+    play.disabled=true;
     generation++;
     gallery.replaceChildren();
     for(const url of urls) URL.revokeObjectURL(url);
@@ -56,7 +116,7 @@ function attachPhotos(row, projectId){
     request.onsuccess=()=>{
       if(version!==generation || !row.isConnected) return;
       const cursor=request.result;
-      if(!cursor) return;
+      if(!cursor){play.disabled=urls.length===0;return}
       const url=URL.createObjectURL(cursor.value.image);
       urls.push(url);
       const img=document.createElement('img'), fig=document.createElement('figure'), caption=document.createElement('figcaption');
