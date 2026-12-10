@@ -4,10 +4,174 @@
 *{box-sizing:border-box}body{margin:0;background:#f4f6f7;color:#15262a;font:17px/1.5 system-ui}main{max-width:42rem;margin:auto;padding:2rem 1rem}h1{margin:.25rem 0}p{margin:.5rem 0 1rem}form,article{background:white;border-radius:14px;padding:1rem;margin:1rem 0}label{display:block;margin:.5rem 0}input,select,button{font:inherit;border:1px solid #819599;border-radius:8px;padding:.65rem;width:100%}button{margin-top:1rem;background:#006878;color:white;border:0;font-weight:650}summary{cursor:pointer;padding:.5rem}small{color:#40575e}
 button:disabled{opacity:.55}.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));gap:.5rem}.frames figure{margin:.5rem 0}.frames img{width:100%;height:8rem;object-fit:contain;background:#eef2f3;border-radius:8px}.frames figcaption{font-size:.875rem}
 .player img{display:block;width:100%;height:min(45vh,22rem);object-fit:contain;background:#142326;border-radius:8px}.player img[hidden]{display:none}.player label{display:flex;align-items:center;gap:.5rem}.player input{width:auto}
+dialog{border:0;border-radius:14px;width:min(96vw,34rem);max-height:92dvh;overflow:auto;padding:1rem;color:inherit}dialog::backdrop{background:#102329bb}dialog h2{margin:0}.stage{position:relative;background:#111;border-radius:8px;overflow:hidden}.stage video{display:block;width:100%;height:34dvh;object-fit:contain}.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:.40;pointer-events:none}.locks button,.done{background:#e2edef;color:#17383b}.overlay{width:auto}dialog button{margin-top:.45rem}
 </style><main><small>StopMotion · Safari-Test</small><h1>Meine Filme</h1><p>Öffne deinen Film in der Projektbibliothek, um Fotos aufzunehmen. Filme und Fotos werden auf diesem Gerät gespeichert.</p>
 <form id="create"><label for="title">Projektname</label><input id="title" required maxlength="160" placeholder="Mein LEGO-Film"><label for="format">Bildformat</label><select id="format"><option>Querformat</option><option>Hochformat</option><option>Quadrat</option></select><button disabled id="save">Film anlegen</button></form>
 <p id="status" role="status">Bibliothek wird geöffnet …</p><article><h2>Projektbibliothek</h2><div id="list"></div></article></main>
-<script>
+<dialog id="series" aria-labelledby="cameraTitle"><h2 id="cameraTitle">Serienaufnahme</h2><label>Kamera / Objektiv<select></select></label><div class="stage"><video muted playsinline autoplay></video><img hidden alt=""></div><label><input class="overlay" type="checkbox" checked> Letztes Bild einblenden</label><button class="shutter" disabled>Foto auslösen</button><p role="status"></p><div class="locks" hidden><button class="focus"></button><button class="exposure"></button></div><button class="done">Serie beenden</button></dialog>
+<script>const camera = document.querySelector('#series');
+const live = camera.querySelector('video');
+const ghost = camera.querySelector('img');
+const lens = camera.querySelector('select');
+const shutter = camera.querySelector('.shutter');
+const cameraNote = camera.querySelector('[role=status]');
+let stream, cameraOwner, cameraVersion=0, ghostUrl, saving=false;
+
+function releaseCamera(){
+  cameraVersion++;
+  if(stream) stream.getTracks().forEach(track=>track.stop());
+  stream=null;
+  live.srcObject=null;
+  shutter.disabled=true;
+}
+function clearGhost(){
+  ghost.removeAttribute('src');
+  ghost.hidden=true;
+  if(ghostUrl) URL.revokeObjectURL(ghostUrl);
+  ghostUrl=null;
+}
+function setGhost(url){
+  ghost.src=url;
+  ghost.hidden=!camera.querySelector('.overlay').checked;
+}
+function closeSeries(){
+  releaseCamera();
+  clearGhost();
+  const owner=cameraOwner;
+  cameraOwner=null;
+  if(camera.open) camera.close();
+  if(owner?.row.isConnected && owner.row.open) owner.refresh();
+}
+camera.querySelector('.done').onclick=closeSeries;
+camera.oncancel=e=>{e.preventDefault();closeSeries()};
+window.addEventListener('pagehide',closeSeries);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden && camera.open) closeSeries();
+});
+camera.querySelector('.overlay').onchange=e=>ghost.hidden=!e.target.checked || !ghost.hasAttribute('src');
+
+function updateLocks(track){
+  const caps=track.getCapabilities?.() || {};
+  const settings=track.getSettings();
+  for(const name of ['focus','exposure']){
+    const control=camera.querySelector('.'+name);
+    const mode=name+'Mode';
+    const locked=settings[mode]==='manual';
+    const value=name==='focus'?'focusDistance':'exposureTime';
+    const supported=caps[mode]?.includes('manual') && Number.isFinite(settings[value]);
+    const label=name==='focus'?'Fokus':'Belichtung';
+    control.textContent=label+(locked?' gesperrt':supported?' sperren':' · Sperre nicht verfügbar');
+    control.disabled=locked || !supported;
+    control.onclick=async()=>{
+      control.disabled=true;
+      try{
+        const current=track.getSettings();
+        const hold={[mode]:'manual',[value]:current[value]};
+        const other=name==='focus'?'exposure':'focus';
+        const otherValue=other==='focus'?'focusDistance':'exposureTime';
+        if(current[other+'Mode']==='manual' && Number.isFinite(current[otherValue])){
+          hold[other+'Mode']='manual';
+          hold[otherValue]=current[otherValue];
+        }
+        const constraints=track.getConstraints();
+        await track.applyConstraints({...constraints,advanced:[hold]});
+        if(stream?.getVideoTracks()[0]===track && track.getSettings()[mode]!=='manual')
+          cameraNote.textContent=label+'sperre wurde von der Kamera nicht bestätigt.';
+      }catch{
+        if(stream?.getVideoTracks()[0]===track) cameraNote.textContent=label+'sperre konnte nicht gesetzt werden.';
+      }finally{
+        if(stream?.getVideoTracks()[0]===track) updateLocks(track);
+      }
+    };
+  }
+}
+async function connectLens(id){
+  releaseCamera();
+  const version=cameraVersion;
+  lens.disabled=true;
+  camera.querySelector('.locks').hidden=true;
+  cameraNote.textContent='Kamera wird geöffnet …';
+  try{
+    const video=id?{deviceId:{exact:id}}:{facingMode:{ideal:'environment'}};
+    video.width={ideal:1920};
+    video.height={ideal:1080};
+    const opened=await navigator.mediaDevices.getUserMedia({video,audio:false});
+    if(version!==cameraVersion){opened.getTracks().forEach(track=>track.stop());return}
+    stream=opened;
+    live.srcObject=opened;
+    await live.play();
+    if(version!==cameraVersion) return;
+    const track=opened.getVideoTracks()[0];
+    const devices=await navigator.mediaDevices.enumerateDevices();
+    if(version!==cameraVersion) return;
+    lens.replaceChildren();
+    for(const device of devices.filter(d=>d.kind==='videoinput' && d.deviceId)){
+      lens.add(new Option(device.label || 'Kamera '+(lens.length+1),device.deviceId));
+    }
+    const activeId=track.getSettings().deviceId;
+    if(activeId && [...lens.options].some(o=>o.value===activeId)) lens.value=activeId;
+    else lens.add(new Option(track.label || 'Aktive Kamera','',true,true),0);
+    lens.disabled=lens.length<2;
+    updateLocks(track);
+    camera.querySelector('.locks').hidden=false;
+    shutter.disabled=saving;
+    cameraNote.textContent='Kamera bereit.';
+    track.onended=()=>{
+      if(version===cameraVersion){releaseCamera();camera.querySelector('.locks').hidden=true;cameraNote.textContent='Kamera unterbrochen. Öffne die Serie erneut.'}
+    };
+  }catch{
+    if(version!==cameraVersion) return;
+    releaseCamera();
+    cameraNote.textContent='Kamera konnte nicht geöffnet werden. Prüfe die Kamerafreigabe oder verwende „Foto aufnehmen“.';
+  }
+}
+lens.onchange=()=>connectLens(lens.value);
+function openSeries(owner,lastUrl){
+  cameraOwner=owner;
+  camera.querySelector('.overlay').checked=true;
+  clearGhost();
+  if(lastUrl) setGhost(lastUrl);
+  lens.replaceChildren();
+  camera.showModal();
+  connectLens();
+}
+shutter.onclick=async()=>{
+  if(!cameraOwner || saving || !live.videoWidth || live.readyState<2) return;
+  const owner=cameraOwner;
+  saving=true;
+  shutter.disabled=true;
+  lens.disabled=true;
+  cameraNote.textContent='Foto wird gespeichert …';
+  try{
+    const canvas=document.createElement('canvas');
+    canvas.width=live.videoWidth;
+    canvas.height=live.videoHeight;
+    canvas.getContext('2d').drawImage(live,0,0);
+    const image=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.92));
+    if(!image) throw Error();
+    await savePhoto(owner.id,image);
+    if(owner===cameraOwner){
+      clearGhost();
+      ghostUrl=URL.createObjectURL(image);
+      setGhost(ghostUrl);
+      cameraNote.textContent='Foto gespeichert.';
+    }else if(owner.row.isConnected && owner.row.open) owner.refresh();
+  }catch{
+    if(owner===cameraOwner) cameraNote.textContent='Foto konnte nicht gespeichert werden. Versuche es erneut.';
+  }finally{
+    saving=false;
+    if(stream && live.readyState>=2){shutter.disabled=false;lens.disabled=lens.length<2}
+  }
+};
+function savePhoto(projectId,image){
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('photos','readwrite');
+    tx.oncomplete=resolve;
+    tx.onabort=()=>reject(tx.error);
+    tx.objectStore('photos').add({projectId,image});
+  });
+}
+
 const el = id => document.getElementById(id);
 let db;
 function showLibrary(){
@@ -47,7 +211,14 @@ function attachPhotos(row, projectId, fps=6){
   const frame=player.querySelector('img');
   const counter=player.querySelector('small');
   const loop=player.querySelector('input');
-  row.append(button,input,message,player,gallery);
+  const series=document.createElement('button');
+  series.textContent='Serienaufnahme starten';
+  series.disabled=true;
+  series.onclick=()=>{
+    pause();
+    openSeries({row,id:projectId,refresh:display},urls.at(-1));
+  };
+  row.append(series,button,input,message,player,gallery);
   let generation=0;
   let urls=[];
   let timer, run=0, position=0, playing=false, ended=true;
@@ -102,6 +273,7 @@ function attachPhotos(row, projectId, fps=6){
     frame.removeAttribute('src');
     counter.textContent='';
     play.disabled=true;
+    series.disabled=true;
     generation++;
     gallery.replaceChildren();
     for(const url of urls) URL.revokeObjectURL(url);
@@ -116,7 +288,7 @@ function attachPhotos(row, projectId, fps=6){
     request.onsuccess=()=>{
       if(version!==generation || !row.isConnected) return;
       const cursor=request.result;
-      if(!cursor){play.disabled=urls.length===0;return}
+      if(!cursor){series.disabled=false;play.disabled=urls.length===0;return}
       const url=URL.createObjectURL(cursor.value.image);
       urls.push(url);
       const img=document.createElement('img'), fig=document.createElement('figure'), caption=document.createElement('figcaption');
@@ -143,12 +315,7 @@ function attachPhotos(row, projectId, fps=6){
       const probe=new Image();
       probe.src=preview;
       await probe.decode();
-      await new Promise((resolve,reject)=>{
-        const tx=db.transaction('photos','readwrite');
-        tx.oncomplete=resolve;
-        tx.onabort=()=>reject(tx.error);
-        tx.objectStore('photos').add({projectId,image:photo.slice(0,photo.size,photo.type)});
-      });
+      await savePhoto(projectId,photo.slice(0,photo.size,photo.type));
       message.textContent='Foto gespeichert.';
       display();
     } catch {
