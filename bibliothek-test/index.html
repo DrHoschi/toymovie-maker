@@ -5,7 +5,7 @@
 button:disabled{opacity:.55}.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));gap:.5rem}.frames figure{margin:.5rem 0}.frames img{width:100%;height:8rem;object-fit:contain;background:#eef2f3;border-radius:8px}.frames figcaption{font-size:.875rem}
 .player img{display:block;width:100%;height:min(45vh,22rem);object-fit:contain;background:#142326;border-radius:8px}.player img[hidden]{display:none}.player label{display:flex;align-items:center;gap:.5rem}.player input{width:auto}
 dialog{border:0;border-radius:14px;width:min(96vw,34rem);max-height:92dvh;overflow:auto;padding:1rem;color:inherit}dialog::backdrop{background:#102329bb}dialog h2{margin:0}.stage{position:relative;background:#111;border-radius:8px;overflow:hidden}.stage video{display:block;width:100%;height:34dvh;object-fit:contain}.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:.40;pointer-events:none}.locks button,.done{background:#e2edef;color:#17383b}.overlay{width:auto}dialog button{margin-top:.45rem}
-</style><main><small>StopMotion · Safari-Test</small><h1>Meine Filme</h1><p>Öffne deinen Film in der Projektbibliothek, um Fotos aufzunehmen. Filme und Fotos werden auf diesem Gerät gespeichert.</p>
+.export{margin:1rem 0}.export video{display:block;width:100%;max-height:42vh;background:#111;border-radius:8px}.export video[hidden]{display:none}.export a{color:#006878;line-height:3}.export button{margin:.5rem 0}</style><main><small>StopMotion · Safari-Test</small><h1>Meine Filme</h1><p>Öffne deinen Film in der Projektbibliothek, um Fotos aufzunehmen. Filme und Fotos werden auf diesem Gerät gespeichert.</p>
 <form id="create"><label for="title">Projektname</label><input id="title" required maxlength="160" placeholder="Mein LEGO-Film"><label for="format">Bildformat</label><select id="format"><option>Querformat</option><option>Hochformat</option><option>Quadrat</option></select><button disabled id="save">Film anlegen</button></form>
 <p id="status" role="status">Bibliothek wird geöffnet …</p><article><h2>Projektbibliothek</h2><div id="list"></div></article></main>
 <dialog id="series" aria-labelledby="cameraTitle"><h2 id="cameraTitle">Serienaufnahme</h2><label>Kamera / Objektiv<select></select></label><div class="stage"><video muted playsinline autoplay></video><img hidden alt=""></div><label><input class="overlay" type="checkbox" checked> Letztes Bild einblenden</label><button class="shutter" disabled>Foto auslösen</button><p role="status"></p><div class="locks" hidden><button class="focus"></button><button class="exposure"></button></div><button class="done">Serie beenden</button></dialog>
@@ -174,6 +174,164 @@ function savePhoto(projectId,image){
 
 const el = id => document.getElementById(id);
 let db;
+// One video track, one contiguous chunk, one time unit per photo.
+function makeMP4(samples, description, width, height, fps){
+  function numbers(bytes, values){
+    const view=new DataView(new ArrayBuffer(bytes*values.length));
+    values.forEach((value,i)=>{
+      if(bytes===2) view.setUint16(i*bytes,value);
+      else view.setUint32(i*bytes,value);
+    });
+    return view.buffer;
+  }
+  const short=(...values)=>numbers(2,values);
+  const word=(...values)=>numbers(4,values);
+  const zeros=count=>new Uint8Array(count);
+  function box(type,...parts){
+    const content=new Blob(parts);
+    if(content.size>0xffffffff-8) throw Error('Film zu groß');
+    return new Blob([word(content.size+8),type,content]);
+  }
+  const full=(type,...parts)=>box(type,word(0),...parts);
+  const matrix=word(65536,0,0,0,65536,0,0,0,1073741824);
+  const count=samples.length;
+  const file=box('ftyp','isom',word(512),'isomiso2avc1mp41');
+  const media=box('mdat',...samples);
+  const movieHeader=full('mvhd',word(0,0,fps,count,65536),short(256),zeros(10),matrix,zeros(24),word(2));
+  const trackHeader=box('tkhd',word(7,0,0,1,0,count),zeros(16),matrix,word(width*65536,height*65536));
+  const mediaHeader=full('mdhd',word(0,0,fps,count),short(0x55c4,0));
+  const handler=full('hdlr',word(0),'vide',zeros(12),'VideoHandler',zeros(1));
+  const codec=box('avc1',zeros(6),short(1),zeros(16),short(width,height),
+    word(0x480000,0x480000,0),short(1),zeros(32),short(24,65535),box('avcC',description));
+  const table=box('stbl',
+    full('stsd',word(1),codec),
+    full('stts',word(1,count,1)),
+    full('stsc',word(1,1,count,1)),
+    full('stsz',word(0,count),numbers(4,samples.map(sample=>sample.length))),
+    full('stco',word(1,file.size+8)));
+  const data=box('dinf',full('dref',word(1),box('url ',word(1))));
+  const info=box('minf',box('vmhd',word(1,0,0)),data,table);
+  const track=box('trak',trackHeader,box('mdia',mediaHeader,handler,info));
+  return new Blob([file,media,box('moov',movieHeader,track)],{type:'video/mp4'});
+}
+
+async function encodeMovie(urls,format,fps,progress){
+  const [width,height]=format==='Hochformat'?[720,1280]:format==='Quadrat'?[720,720]:[1280,720];
+  const config={codec:'avc1.42001f',width,height,framerate:fps,bitrate:4000000,
+    latencyMode:'realtime',avc:{format:'avc'}};
+  if(!window.VideoEncoder || !window.VideoFrame || !(await VideoEncoder.isConfigSupported(config)).supported)
+    throw Error('Dieser Browser bietet keinen passenden H.264-Encoder an.');
+  const canvas=document.createElement('canvas');
+  canvas.width=width;
+  canvas.height=height;
+  const context=canvas.getContext('2d',{alpha:false});
+  const samples=[];
+  let description,problem;
+  const encoder=new VideoEncoder({
+    output(chunk,metadata){
+      if(chunk.type!=='key') problem=Error('Unvollständiges Einzelbild.');
+      description??=metadata?.decoderConfig?.description;
+      const bytes=new Uint8Array(chunk.byteLength);
+      chunk.copyTo(bytes);
+      samples.push(bytes);
+    },
+    error(error){problem=error}
+  });
+  const timestamp=index=>Math.round(index*1000000/fps);
+  try{
+    encoder.configure(config);
+    for(const [index,url] of urls.entries()){
+      progress(index+1);
+      const photo=new Image();
+      photo.src=url;
+      try{await photo.decode()}catch{throw Error('Bild '+(index+1)+' konnte nicht geladen werden.')}
+      const scale=Math.min(width/photo.naturalWidth,height/photo.naturalHeight);
+      const w=photo.naturalWidth*scale;
+      const h=photo.naturalHeight*scale;
+      context.fillStyle='black';
+      context.fillRect(0,0,width,height);
+      context.drawImage(photo,(width-w)/2,(height-h)/2,w,h);
+      const frame=new VideoFrame(canvas,{timestamp:timestamp(index),duration:timestamp(index+1)-timestamp(index)});
+      try{encoder.encode(frame,{keyFrame:true})}finally{frame.close()}
+      if(encoder.encodeQueueSize>=3) await encoder.flush();
+      if(problem) throw problem;
+    }
+    await encoder.flush();
+    if(problem) throw problem;
+    if(!description || samples.length!==urls.length) throw Error('Die Kameraaufnahmen konnten nicht vollständig codiert werden.');
+    return makeMP4(samples,description,width,height,fps);
+  }finally{
+    if(encoder.state!=='closed') encoder.close();
+  }
+}
+
+function movieControls(film,fps){
+  const panel=document.createElement('section');
+  panel.className='export';
+  panel.innerHTML=`<small></small><button disabled>MP4 erstellen</button>
+    <div role="status"></div><video controls playsinline hidden></video>
+    <button hidden>MP4 teilen oder sichern</button><a hidden>MP4 herunterladen</a>`;
+  const [start,share]=panel.querySelectorAll('button');
+  const link=panel.querySelector('a');
+  const preview=panel.querySelector('video');
+  const status=panel.querySelector('div');
+  let version=0;
+  function reset(){
+    version++;
+    start.disabled=true;
+    start.onclick=null;
+    share.onclick=null;
+    share.hidden=link.hidden=preview.hidden=true;
+    if(link.hasAttribute('href')){
+      preview.pause();
+      preview.removeAttribute('src');
+      preview.load();
+      URL.revokeObjectURL(link.href);
+      link.removeAttribute('href');
+    }
+    panel.querySelector('small').textContent='';
+    status.textContent='';
+  }
+  function ready(urls){
+    if(!urls.length) return;
+    const duration=(urls.length/fps).toLocaleString('de-DE',{maximumFractionDigits:2});
+    panel.querySelector('small').textContent=urls.length+' Bilder · '+fps+' Bilder/s · '+duration+' s';
+    start.disabled=false;
+    start.onclick=async()=>{
+      const current=version;
+      start.disabled=true;
+      status.textContent='Export startet …';
+      try{
+        const blob=await encodeMovie(urls,film.format,fps,index=>{
+          if(current!==version) throw Error('Abgebrochen');
+          status.textContent='Bild '+index+' von '+urls.length+' wird verarbeitet …';
+        });
+        if(current!==version) return;
+        const file=new File([blob],film.name.replace(/[\\/:*?"<>|]/g,'-')+'.mp4',{type:'video/mp4'});
+        link.download=file.name;
+        link.href=URL.createObjectURL(file);
+        preview.src=link.href;
+        preview.hidden=link.hidden=false;
+        status.textContent='MP4 fertig. Jetzt auf dem Gerät sichern.';
+        if(navigator.share && navigator.canShare?.({files:[file]})){
+          share.hidden=false;
+          share.onclick=async()=>{
+            try{await navigator.share({files:[file]})}
+            catch(error){
+              if(error.name!=='AbortError') status.textContent='Teilen fehlgeschlagen. Nutze den Download.';
+            }
+          };
+        }
+      }catch(error){
+        if(current!==version) return;
+        status.textContent='Export fehlgeschlagen. '+error.message;
+        start.disabled=false;
+      }
+    };
+  }
+  return {panel,reset,ready};
+}
+
 function showLibrary(){
   const req=db.transaction('projects').objectStore('projects').getAll();
   req.onerror=()=>el('status').textContent='Lesen fehlgeschlagen.';
@@ -185,12 +343,15 @@ function showLibrary(){
       const row=document.createElement('details'), title=document.createElement('summary'), format=document.createElement('p');
       title.textContent=film.name;format.textContent='Bildformat: '+film.format;
       row.append(title,format);
-      attachPhotos(row,film.id,film.projectFPS);
+      attachPhotos(row,film);
       el('list').append(row);
     }
   };
 }
-function attachPhotos(row, projectId, fps=6){
+function attachPhotos(row, film){
+  const projectId=film.id;
+  const fps=film.projectFPS || 6;
+  const movie=movieControls(film,fps);
   const button=document.createElement('button');
   const input=document.createElement('input');
   const message=document.createElement('p');
@@ -218,7 +379,7 @@ function attachPhotos(row, projectId, fps=6){
     pause();
     openSeries({row,id:projectId,refresh:display},urls.at(-1));
   };
-  row.append(series,button,input,message,player,gallery);
+  row.append(series,button,input,message,player,movie.panel,gallery);
   let generation=0;
   let urls=[];
   let timer, run=0, position=0, playing=false, ended=true;
@@ -266,6 +427,7 @@ function attachPhotos(row, projectId, fps=6){
     render(++run);
   };
   function clear(){
+    movie.reset();
     ended=true;
     pause();
     screen.hidden=true;
@@ -288,7 +450,12 @@ function attachPhotos(row, projectId, fps=6){
     request.onsuccess=()=>{
       if(version!==generation || !row.isConnected) return;
       const cursor=request.result;
-      if(!cursor){series.disabled=false;play.disabled=urls.length===0;return}
+      if(!cursor){
+        series.disabled=false;
+        play.disabled=urls.length===0;
+        movie.ready(urls);
+        return;
+      }
       const url=URL.createObjectURL(cursor.value.image);
       urls.push(url);
       const img=document.createElement('img'), fig=document.createElement('figure'), caption=document.createElement('figcaption');
