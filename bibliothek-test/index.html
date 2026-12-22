@@ -11,7 +11,13 @@ button:disabled{opacity:.55}
 .player small{display:block;margin-top:.3rem;font-variant-numeric:tabular-nums}
 .player > div > img{display:block;width:100%;height:min(45vh,22rem);object-fit:contain;background:#142326;border-radius:8px}.player > div > img[hidden]{display:none}.player label{display:flex;align-items:center;gap:.5rem}.player input{width:auto}
 dialog{border:0;border-radius:14px;width:min(96vw,34rem);max-height:92dvh;overflow:auto;padding:1rem;color:inherit}dialog::backdrop{background:#102329bb}dialog h2{margin:0}.stage{position:relative;background:#111;border-radius:8px;overflow:hidden}.stage video{display:block;width:100%;height:34dvh;object-fit:contain}.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:.40;pointer-events:none}.locks button,.done{background:#e2edef;color:#17383b}.overlay{width:auto}dialog button{margin-top:.45rem}
-.export{margin:1rem 0}.export video{display:block;width:100%;max-height:42vh;background:#111;border-radius:8px}.export video[hidden]{display:none}.export a{color:#006878;line-height:3}.export button{margin:.5rem 0}</style><main><small>StopMotion · Safari-Test</small><h1>Meine Filme</h1><p>Öffne deinen Film in der Projektbibliothek, um Fotos aufzunehmen. Filme und Fotos werden auf diesem Gerät gespeichert.</p>
+.export{margin:1rem 0}.export video{display:block;width:100%;max-height:42vh;background:#111;border-radius:8px}.export video[hidden]{display:none}.export a{color:#006878;line-height:3}.export button{margin:.5rem 0}.frames span{display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab;font-size:1.35rem;line-height:2.25rem}
+.frames .destination{outline:3px solid #cf7100;outline-offset:1px}
+.commands{display:flex;gap:.35rem;flex-wrap:wrap}
+.commands button{margin:0;flex:1 1 auto;width:auto;padding:.65rem .45rem;font-size:.95rem;background:#e6edef;color:#064f5b}
+.commands .remove{color:#982323;background:#ffeded}
+.player label[hidden]{display:none}
+</style><main><small>StopMotion · Safari-Test</small><h1>Meine Filme</h1><p>Öffne deinen Film in der Projektbibliothek, um Fotos aufzunehmen. Filme und Fotos werden auf diesem Gerät gespeichert.</p>
 <form id="create"><label for="title">Projektname</label><input id="title" required maxlength="160" placeholder="Mein LEGO-Film"><label for="format">Bildformat</label><select id="format"><option>Querformat</option><option>Hochformat</option><option>Quadrat</option></select><button disabled id="save">Film anlegen</button></form>
 <p id="status" role="status">Bibliothek wird geöffnet …</p><article><h2>Projektbibliothek</h2><div id="list"></div></article></main>
 <dialog id="series" aria-labelledby="cameraTitle"><h2 id="cameraTitle">Serienaufnahme</h2><label>Kamera / Objektiv<select></select></label><div class="stage"><video muted playsinline autoplay></video><img hidden alt=""></div><label><input class="overlay" type="checkbox" checked> Letztes Bild einblenden</label><button class="shutter" disabled>Foto auslösen</button><p role="status"></p><div class="locks" hidden><button class="focus"></button><button class="exposure"></button></div><button class="done">Serie beenden</button></dialog>
@@ -389,11 +395,192 @@ function attachPhotos(row, film){
   };
   screen.insertBefore(gallery,loop.parentElement);
   row.append(series,button,input,message,player,movie.panel);
+  const edits=document.createElement('section');
+  edits.className='edits';
+  edits.hidden=true;
+  edits.innerHTML=`
+    <div class="commands">
+      <button type="button">Duplizieren</button>
+      <button type="button" class="remove">Löschen</button>
+      <button type="button">↶ Rückgängig</button>
+    </div>
+    <small role="status"></small>`;
+  const [copy,remove,undo]=edits.querySelectorAll('button');
+  const note=edits.querySelector('small');
+  const hint='Zum Verschieben ↔ unter dem Bild ziehen.';
+  screen.insertBefore(edits,loop.parentElement);
+  const history=[];
+  let photos=[], revision=0, busy=false, drag=null;
+
+  function controls(){
+    const empty=!photos.length;
+    edits.hidden=empty && !history.length;
+    screen.hidden=edits.hidden;
+    loop.parentElement.hidden=empty;
+    play.disabled=empty || busy;
+    copy.disabled=remove.disabled=empty || busy;
+    undo.disabled=busy || !history.length;
+    button.disabled=series.disabled=busy;
+    gallery.inert=busy;
+  }
+
+  // Commit order and photo changes together. Older projects use capture order.
+  function commit(action,index,target){
+    const ids=photos.map(photo=>photo.id);
+    const previous={ids:ids.slice(),selection:ids[index]};
+    const restore=history.at(-1);
+    let focus=ids[index];
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(['projects','photos'],'readwrite');
+      const projects=tx.objectStore('projects');
+      const images=tx.objectStore('photos');
+      const read=projects.get(projectId);
+      const keys=images.index('project').getAllKeys(projectId);
+      let stale=false;
+      tx.onabort=()=>reject(stale?'stale':tx.error);
+      tx.oncomplete=()=>resolve({focus,previous});
+      keys.onsuccess=()=>{
+        const project=read.result;
+        const liveIds=new Set(keys.result);
+        if(!project || (project.revision || 0)!==revision ||
+           liveIds.size!==ids.length || ids.some(id=>!liveIds.has(id))){
+          stale=true;
+          tx.abort();
+          return;
+        }
+        function save(){
+          project.order=ids;
+          project.revision=revision+1;
+          projects.put(project);
+        }
+        if(action==='copy'){
+          const add=images.add({projectId,image:photos[index].image});
+          add.onsuccess=()=>{
+            focus=previous.added=add.result;
+            ids.splice(index+1,0,focus);
+            save();
+          };
+          return;
+        }
+        if(action==='delete'){
+          previous.deleted=photos[index];
+          images.delete(ids[index]);
+          ids.splice(index,1);
+          focus=ids[index] ?? ids.at(-1);
+        }else if(action==='move'){
+          ids.splice(index,1);
+          ids.splice(target,0,focus);
+        }else{
+          if(restore.deleted) images.add(restore.deleted);
+          if(restore.added) images.delete(restore.added);
+          // Keep any new captures appended since the edit.
+          const original=new Set(restore.ids);
+          const extra=ids.filter(id=>!original.has(id) && id!==restore.added);
+          ids.splice(0,ids.length,...restore.ids,...extra);
+          focus=restore.selection;
+        }
+        save();
+      };
+    });
+  }
+
+  async function edit(action,index=visibleIndex,target){
+    if(busy || drag) return;
+    message.textContent='';
+    pause();
+    const version=generation;
+    busy=true;
+    controls();
+    note.textContent='Wird gespeichert …';
+    try{
+      const result=await commit(action,index,target);
+      if(version!==generation) return;
+      if(action==='undo') history.pop();
+      else history.push(result.previous);
+      revision++;
+      display(result.focus);
+    }catch(error){
+      if(version!==generation) return;
+      if(error==='stale'){
+        history.length=0;
+        message.textContent='Film wurde in einem anderen Fenster geändert und neu geladen.';
+        display();
+      }else{
+        busy=false;
+        controls();
+        note.textContent='Speichern fehlgeschlagen. Bitte erneut versuchen.';
+      }
+    }
+  }
+  copy.onclick=()=>edit('copy');
+  remove.onclick=()=>edit('delete');
+  undo.onclick=()=>edit('undo');
+
+  function updateDrag(){
+    const bounds=gallery.getBoundingClientRect();
+    const {x,source}=drag;
+    if(x<bounds.left+30) gallery.scrollLeft-=5;
+    if(x>bounds.right-30) gallery.scrollLeft+=5;
+    const step=gallery.children[1].offsetLeft-gallery.children[0].offsetLeft;
+    const first=gallery.firstElementChild.getBoundingClientRect();
+    const nearest=Math.round((x-first.left-first.width/2)/step);
+    const target=Math.max(0,Math.min(photos.length-1,nearest));
+    if(target!==drag.target){
+      gallery.children[drag.target].classList.remove('destination');
+      gallery.children[target].classList.add('destination');
+      drag.target=target;
+      note.textContent='Bild '+(source+1)+' auf Platz '+(target+1);
+    }
+    drag.animation=requestAnimationFrame(updateDrag);
+  }
+  function finishDrag(apply){
+    if(!drag) return;
+    const {animation,source,target}=drag;
+    cancelAnimationFrame(animation);
+    gallery.children[target].classList.remove('destination');
+    drag=null;
+    note.textContent=hint;
+    if(apply && source!==target) edit('move',source,target);
+  }
+  function attachGrip(thumbnail,index){
+    const grip=document.createElement('span');
+    grip.textContent='↔';
+    grip.setAttribute('aria-hidden','true');
+    thumbnail.append(grip);
+    grip.onpointerdown=event=>{
+      if(drag || busy || event.button!==0) return;
+      event.preventDefault();
+      select(index);
+      grip.setPointerCapture(event.pointerId);
+      drag={source:index,target:index,x:event.clientX,pointer:event.pointerId};
+    };
+    grip.onpointermove=event=>{
+      if(drag?.pointer!==event.pointerId) return;
+      if(!drag.animation && Math.abs(event.clientX-drag.x)<5) return;
+      drag.x=event.clientX;
+      if(!drag.animation) updateDrag();
+    };
+    grip.onpointerup=event=>{
+      if(drag?.pointer!==event.pointerId) return;
+      if(drag.animation){
+        cancelAnimationFrame(drag.animation);
+        drag.x=event.clientX;
+        updateDrag();
+      }
+      finishDrag(true);
+    };
+    grip.onlostpointercapture=grip.onpointercancel=event=>{
+      if(drag?.pointer===event.pointerId) finishDrag(false);
+    };
+  }
+
   let selected=0;
   let start=0;
   let current=null;
+  let visibleIndex=0;
   function highlight(index){
     current?.removeAttribute('aria-current');
+    visibleIndex=index;
     current=gallery.children[index];
     current.setAttribute('aria-current','true');
     const strip=gallery.getBoundingClientRect();
@@ -428,6 +615,7 @@ function attachPhotos(row, film){
     } catch {
       if(token===run){
         pause();
+        highlight(position);
         frame.hidden=true;
         counter.textContent='Bild '+(position+1)+' konnte nicht geladen werden.';
       }
@@ -464,6 +652,10 @@ function attachPhotos(row, film){
     render(++run);
   };
   function clear(){
+    finishDrag(false);
+    busy=true;
+    photos=[];
+    controls();
     movie.reset();
     ended=true;
     pause();
@@ -475,51 +667,68 @@ function attachPhotos(row, film){
     series.disabled=true;
     generation++;
     current=null;
-    selected=start=position=0;
+    visibleIndex=selected=start=position=0;
     gallery.scrollLeft=0;
     gallery.replaceChildren();
     for(const url of urls) URL.revokeObjectURL(url);
     urls=[];
   }
-  function display(){
+  function display(focus){
     clear();
     if(!row.open || !row.isConnected) return;
     const version=generation;
-    const request=db.transaction('photos').objectStore('photos').index('project').openCursor(projectId);
-    let count=0;
-    request.onsuccess=()=>{
+    const tx=db.transaction(['projects','photos']);
+    const project=tx.objectStore('projects').get(projectId);
+    const request=tx.objectStore('photos').index('project').getAll(projectId);
+    tx.oncomplete=()=>{
       if(version!==generation || !row.isConnected) return;
-      const cursor=request.result;
-      if(!cursor){
-        series.disabled=false;
-        play.disabled=urls.length===0;
-        if(urls.length) select(0);
-        movie.ready(urls);
-        return;
+      const saved=project.result;
+      if(revision!==(saved.revision || 0)) history.length=0;
+      revision=saved.revision || 0;
+      const pending=new Map(request.result.map(photo=>[photo.id,photo]));
+      for(const id of saved.order || []){
+        if(pending.has(id)){
+          photos.push(pending.get(id));
+          pending.delete(id);
+        }
       }
-      const url=URL.createObjectURL(cursor.value.image);
-      urls.push(url);
-      const index=count++;
-      const thumbnail=document.createElement('button');
-      thumbnail.type='button';
-      thumbnail.onclick=()=>select(index);
-      const img=new Image();
-      img.alt='';
-      img.loading='lazy';
-      img.src=url;
-      thumbnail.append(img,'Bild '+(index+1));
-      gallery.append(thumbnail);
-      cursor.continue();
+      photos.push(...pending.values());
+      photos.forEach((photo,index)=>{
+        const url=URL.createObjectURL(photo.image);
+        urls.push(url);
+        const thumbnail=document.createElement('button');
+        thumbnail.type='button';
+        thumbnail.onclick=()=>{if(!busy && !drag) select(index)};
+        const img=new Image();
+        img.alt='';
+        img.loading='lazy';
+        img.src=url;
+        thumbnail.append(img,'Bild '+(index+1));
+        if(photos.length>1) attachGrip(thumbnail,index);
+        gallery.append(thumbnail);
+      });
+      busy=false;
+      controls();
+      note.textContent=photos.length>1?hint:'';
+      if(photos.length) select(Math.max(0,photos.findIndex(photo=>photo.id===focus)));
+      else if(history.length) counter.textContent='Keine Bilder mehr.';
+      movie.ready(urls);
     };
-    request.onerror=()=>{message.textContent='Fotos konnten nicht geladen werden.'};
+    tx.onabort=()=>{
+      if(version===generation) message.textContent='Fotos konnten nicht geladen werden.';
+    };
   }
-  row.addEventListener('toggle',display);
+  row.addEventListener('toggle',()=>{
+    if(!row.open) history.length=0;
+    display();
+  });
   row.addEventListener('dispose',clear);
   button.onclick=()=>input.click();
   input.onchange=async()=>{
     const photo=input.files[0];
     if(!photo) return;
-    button.disabled=true;
+    busy=true;
+    controls();
     message.textContent='Foto wird gespeichert …';
     const preview=URL.createObjectURL(photo);
     try {
@@ -530,10 +739,11 @@ function attachPhotos(row, film){
       message.textContent='Foto gespeichert.';
       display();
     } catch {
+      busy=false;
+      controls();
       message.textContent='Foto konnte nicht gespeichert werden. Prüfe den freien Speicher und versuche es erneut.';
     } finally {
       URL.revokeObjectURL(preview);
-      button.disabled=false;
       input.value='';
     }
   };
